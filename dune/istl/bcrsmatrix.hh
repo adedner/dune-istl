@@ -15,6 +15,8 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <type_traits>
+
 
 #include "istlexception.hh"
 #include "bvector.hh"
@@ -1655,17 +1657,19 @@ namespace Dune {
       if (y.N()!=N()) DUNE_THROW(BCRSMatrixError,
                                  "Size mismatch: M: " << N() << "x" << M() << " y: " << y.N());
 #endif
+      typedef typename Y::block_type YBlock;
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
-        y[i.index()]=0;
+        YBlock yi( 0 );
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
           auto&& xj = Impl::asVector(x[j.index()]);
-          auto&& yi = Impl::asVector(y[i.index()]);
+          //auto&& yi = Impl::asVector(y[i.index()]);
           Impl::asMatrix(*j).umv(xj, yi);
         }
+        y[i.index()] = yi;
       }
     }
 
@@ -1679,16 +1683,19 @@ namespace Dune {
       if (x.N()!=M()) DUNE_THROW(BCRSMatrixError,"index out of range");
       if (y.N()!=N()) DUNE_THROW(BCRSMatrixError,"index out of range");
 #endif
+      typedef typename Y::block_type YBlock;
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        YBlock yi( 0 );
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
           auto&& xj = Impl::asVector(x[j.index()]);
-          auto&& yi = Impl::asVector(y[i.index()]);
+          //auto&& yi = Impl::asVector(y[i.index()]);
           Impl::asMatrix(*j).umv(xj,yi);
         }
+        y[i.index()] += yi;
       }
     }
 
@@ -1702,16 +1709,19 @@ namespace Dune {
       if (x.N()!=M()) DUNE_THROW(BCRSMatrixError,"index out of range");
       if (y.N()!=N()) DUNE_THROW(BCRSMatrixError,"index out of range");
 #endif
+      typedef typename Y::block_type YBlock;
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        YBlock yi( 0 );
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
           auto&& xj = Impl::asVector(x[j.index()]);
-          auto&& yi = Impl::asVector(y[i.index()]);
+          //auto&& yi = Impl::asVector(y[i.index()]);
           Impl::asMatrix(*j).mmv(xj,yi);
         }
+        y[i.index()] += yi;
       }
     }
 
@@ -1728,11 +1738,11 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& yi = Impl::asVector(y[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
           auto&& xj = Impl::asVector(x[j.index()]);
-          auto&& yi = Impl::asVector(y[i.index()]);
           Impl::asMatrix(*j).usmv(alpha,xj,yi);
         }
       }
@@ -1766,10 +1776,10 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& xi = Impl::asVector(x[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
-          auto&& xi = Impl::asVector(x[i.index()]);
           auto&& yj = Impl::asVector(y[j.index()]);
           Impl::asMatrix(*j).umtv(xi,yj);
         }
@@ -1787,10 +1797,10 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& xi = Impl::asVector(x[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
-          auto&& xi = Impl::asVector(x[i.index()]);
           auto&& yj = Impl::asVector(y[j.index()]);
           Impl::asMatrix(*j).mmtv(xi,yj);
         }
@@ -1810,10 +1820,10 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& xi = Impl::asVector(x[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
-          auto&& xi = Impl::asVector(x[i.index()]);
           auto&& yj = Impl::asVector(y[j.index()]);
           Impl::asMatrix(*j).usmtv(alpha,xi,yj);
         }
@@ -1833,10 +1843,10 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& xi = Impl::asVector(x[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
-          auto&& xi = Impl::asVector(x[i.index()]);
           auto&& yj = Impl::asVector(y[j.index()]);
           Impl::asMatrix(*j).umhv(xi,yj);
         }
@@ -1856,10 +1866,10 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& xi = Impl::asVector(x[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
-          auto&& xi = Impl::asVector(x[i.index()]);
           auto&& yj = Impl::asVector(y[j.index()]);
           Impl::asMatrix(*j).mmhv(xi,yj);
         }
@@ -1879,10 +1889,10 @@ namespace Dune {
       ConstRowIterator endi=end();
       for (ConstRowIterator i=this->begin(); i!=endi; ++i)
       {
+        auto&& xi = Impl::asVector(x[i.index()]);
         ConstColIterator endj = (*i).end();
         for (ConstColIterator j=(*i).begin(); j!=endj; ++j)
         {
-          auto&& xi = Impl::asVector(x[i.index()]);
           auto&& yj = Impl::asVector(y[j.index()]);
           Impl::asMatrix(*j).usmhv(alpha,xi,yj);
         }
