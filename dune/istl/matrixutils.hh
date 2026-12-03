@@ -252,6 +252,16 @@ namespace Experimental {
     }
   };
 
+  namespace Impl {
+    // This concept takes advantage of implementation details of the field matrices to make row/col dimensions counts faster.
+    // TODO: Update this to a public interface in the future once available, e.g., extents.
+    template<typename M>
+    concept StaticSizedMatrix = requires {
+      { M::rows } -> std::convertible_to<std::integral_constant<int, M::rows>>;
+      { M::cols } -> std::convertible_to<std::integral_constant<int, M::cols>>;
+    };
+  }
+
   //! Utility to get number of row and column entries of a matrix M, taking into account the block structure.
   template<typename M>
   requires (!Concept::Number<M> && Concept::Number<typename M::block_type>)
@@ -263,13 +273,19 @@ namespace Experimental {
     //! Get the number of numeric entries in the rows of the matrix A
     static size_type rowdim(const M& A)
     {
-      return A.N();
+      if constexpr (Impl::StaticSizedMatrix<M>)
+        return M::rows;
+      else
+        return A.N();
     }
 
     //! Get the number of numeric entries in the columns of the matrix A
     static size_type coldim(const M& A)
     {
-      return A.M();
+      if constexpr (Impl::StaticSizedMatrix<M>)
+        return M::cols;
+      else
+        return A.M();
     }
 
     //! Get the number of numeric entries in the i-th row of the matrix A
@@ -298,18 +314,23 @@ namespace Experimental {
     //! Get the number of numeric entries in the rows of the matrix A
     static size_type rowdim(const M& A)
     {
-      size_type nnz = 0;
+      if constexpr (Impl::StaticSizedMatrix<block_type>)
+        return A.N() * block_type::rows;
+
+      size_type r = 0;
       for (auto row=A.begin(); row!=A.end(); ++row)
-        nnz += MatrixDimension<M>::rowdim(A, row.index());
-      return nnz;
+        r += MatrixDimension<M>::rowdim(A, row.index());
+      return r;
     }
 
     //! Get the number of numeric entries in the columns of the matrix A
     static size_type coldim(const M& A)
     {
+      if constexpr (Impl::StaticSizedMatrix<block_type>)
+        return A.M() * block_type::cols;
+
+      // The following code has a complexity of nnz, and typically a very small constant.
       constexpr size_type ui_max = std::numeric_limits<size_type>::max();
-      // The following code has a complexity of nnz, and
-      // typically a very small constant.
       std::vector<size_type> coldims(A.M(), ui_max);
 
       for (auto row=A.begin(); row!=A.end(); ++row)
@@ -324,12 +345,8 @@ namespace Experimental {
         }
 
       auto handle_empty = [](size_type a, size_type b) {
-        if (b == ui_max) {
-          if (std::default_initializable<block_type>)
-            return a + block_dim::coldim(block_type{});
-          else
-            DUNE_THROW(RangeError, "Matrix column is empty. It is not possible to determine its dimension dynamically.");
-        }
+        if (b == ui_max)
+          DUNE_THROW(RangeError, "Matrix column is empty. It is not possible to determine its dimension dynamically.");
         return a + b;
       };
       return std::accumulate(coldims.begin(), coldims.end(), size_type(0), handle_empty);
@@ -338,18 +355,20 @@ namespace Experimental {
     //! Get the number of numeric entries in the i-th row of the matrix A
     static size_type rowdim(const M& A, size_type i)
     {
+      // bypass search if the matrix has static size
+      if (Impl::StaticSizedMatrix<block_type>)
+        return block_type::rows;
       // find first valid column in i-th row
       if(auto row = A.begin() + i; row->begin() != row->end())
         return block_dim::rowdim(*row->begin());
-      else if (std::default_initializable<block_type>)
-        return block_dim::rowdim(block_type{});
-      else
-        DUNE_THROW(RangeError, "Matrix row is empty. It is not possible to determine its dimension dynamically.");
+      DUNE_THROW(RangeError, "Matrix row " << i << " is empty and it is not possible to determine its dimension dynamically.");
     }
 
     //! Get the number of numeric entries in the c-th column of the matrix A
     static size_type coldim(const M& A, size_type c)
     {
+      if (Impl::StaticSizedMatrix<block_type>)
+        return block_type::cols;
       // find first row with entry in column c
       for (auto rowIt = A.begin(); rowIt != A.end(); ++rowIt) {
         if (rowIt->size() == A.M()) {
@@ -365,8 +384,7 @@ namespace Experimental {
               return block_dim::coldim(*colIt);
         }
       }
-      // not found
-      return 0;
+      DUNE_THROW(RangeError, "Matrix column " << c << " is empty and it is not possible to determine its dimension dynamically.");
     }
   };
 
